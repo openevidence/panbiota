@@ -311,19 +311,22 @@ def index_proteins(
     models: Any | None = None,
     model_dir: str | Path | None = None,
     device: str = "auto",
-    chunk_size: int = 8192,
-    seed_stride: int = 1,
+    chunk_size: int | None = None,
 ) -> Any:
-    """Build a structure-aware PARALLAX protein target index."""
+    """Build a structure-aware PARALLAX protein target index.
+
+    `chunk_size` is the number of proteins encoded per batch (PARALLAX `encode_chunk`); `None`
+    keeps the PARALLAX default.
+    """
     parallax, _, _ = load_backend("search", caller="pb.index_proteins")
+    kwargs: Dict[str, Any] = {} if chunk_size is None else {"encode_chunk": chunk_size}
     return parallax.index(
         target_fasta=target_fasta,
         out_dir=out_dir,
         models=models,
         model_dir=model_dir,
         device=device,
-        chunk_size=chunk_size,
-        seed_stride=seed_stride,
+        **kwargs,
     )
 
 
@@ -353,6 +356,8 @@ def search(
     if mode in ("tblastn", "tblastx"):
         if kwargs:
             raise TypeError(f"Unexpected keyword arguments for mode={mode!r}: {', '.join(sorted(kwargs))}")
+        if not use_joint_channel:
+            raise TypeError(f"PARALLAX has no use_joint_channel option for mode={mode!r}")
         fn = getattr(parallax, mode)
         return fn(
             query_fasta,
@@ -363,7 +368,6 @@ def search(
             device=device,
             evalue=evalue,
             max_target_seqs=max_target_seqs,
-            use_joint_channel=use_joint_channel,
             return_stats=return_stats,
         )
 
