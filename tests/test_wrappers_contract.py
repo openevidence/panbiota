@@ -885,6 +885,8 @@ def test_grn_forwards_batch_and_donor_keys_and_skips_nan_covariates():
         device="auto",
         seed=42,
     ):
+        if batch_key is not None and donor_key is not None:  # Same check as nomos-grn >= 2.0.0.
+            raise ValueError("Pass either `batch_key` or `donor_key`, not both.")
         seen.append({"batch_key": batch_key, "donor_key": donor_key, "split_key": split_key})
 
         class _R:
@@ -903,7 +905,15 @@ def test_grn_forwards_batch_and_donor_keys_and_skips_nan_covariates():
         return_value=(fake_mod, pb.TOOLS_BY_KEY["grn"], "2.1.2"),
     ):
         pb.grn(adata, tf_names=["G0", "G1"], batch_key="batch", donor_key="donor", split_key="donor")
-        assert seen[-1] == {"batch_key": "batch", "donor_key": "donor", "split_key": "donor"}
+        assert seen[-1]["donor_key"] is None and seen[-1]["split_key"] == "donor"
+        pairs = adata.obs["batch"].astype(str) + "|" + adata.obs["donor"].astype(str)
+        assert len(set(zip(pairs, seen[-1]["batch_key"]))) == len(set(pairs)) == len(set(seen[-1]["batch_key"]))
+        assert schema.get_history(adata)[-1]["inputs"]["batch_key"] == "batch"
+        assert schema.get_history(adata)[-1]["inputs"]["donor_key"] == "donor"
+
+        for keys in ({"batch_key": "batch"}, {"donor_key": "donor"}):
+            pb.grn(adata, tf_names=["G0", "G1"], **keys)
+            assert seen[-1] == {"batch_key": None, "donor_key": None, "split_key": None, **keys}
 
         adata_nan = adata.copy()
         adata_nan.obs.loc[adata_nan.obs.index[0], "batch"] = np.nan

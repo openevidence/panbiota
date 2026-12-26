@@ -506,6 +506,37 @@ def test_live_grn_donor_split_key_and_inference_statuses():
 
 
 @pytest.mark.skipif(
+    not _has("meniscus", "meridian", "fissure", "nomos"),
+    reason="MENISCUS/MERIDIAN/FISSURE/NOMOS backends not installed",
+)
+@pytest.mark.parametrize("crossed", [False, True])
+def test_live_run_scrna_grn_with_batch_and_donor(crossed):
+    """`run_scrna` forwards both columns, and the edges match a direct Nomos fit on the pair."""
+    import nomos
+
+    rng = np.random.default_rng(0)
+    n, donor = 480, np.repeat(np.arange(8), 60)
+    batch = np.arange(n) % 2 if crossed else donor % 2
+    tf0 = rng.gamma(2.0, 2.0, n)
+    mu = np.full((n, 40), 1.5)
+    mu[:, 0] = 1.0 + tf0
+    mu[:, 20:24] = (0.5 + 1.5 * tf0)[:, None]
+    adata = ad.AnnData(
+        X=sp.csr_matrix(rng.poisson(mu).astype(np.float32)),
+        obs=pd.DataFrame({"donor": donor, "batch": batch}, index=[f"c{i}" for i in range(n)]).astype(str),
+        var=pd.DataFrame(index=[f"G{j}" for j in range(40)]),
+    )
+    tfs = ["G0", "G1", "G2", "G3"]
+    pair = (adata.obs["batch"] + "|" + adata.obs["donor"]).to_numpy()
+    want = nomos.fit(adata.copy(), tf_names=tfs, batch_key=pair, device="cpu", seed=0)
+    pb.run_scrna(
+        adata, batch_key="batch", donor="donor", tfs=tfs, run_traj=False, run_da=False, run_de=False, device="cpu", seed=0
+    )
+    np.testing.assert_allclose(adata.uns["nomos"]["weights"], want.weights, rtol=1e-5, atol=1e-8)
+    assert np.abs(want.weights).max() > 0
+
+
+@pytest.mark.skipif(
     not _has("septum", "solstice", "meridian"),
     reason="SEPTUM/SOLSTICE/MERIDIAN backends not installed",
 )

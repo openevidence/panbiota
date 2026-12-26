@@ -1114,6 +1114,9 @@ def grn(
     columns are validated and aligned strictly by TF/gene name rather than positional order. Use
     soft ``prior=`` rather than hard ``prior_mask=``.
 
+    Nomos takes one grouping, so when both ``batch_key`` and ``donor_key`` are given, cells are
+    grouped by the pair.
+
     Caution: Nomos Mirror e-BH edge selection varies across seeds and row orders and depth nulls
     can leak at large scale; see https://github.com/openevidence/nomos#known-issues-213.
     """
@@ -1170,6 +1173,11 @@ def grn(
 
     eff_batch_key = _sanitize_nomos_covariate(target, batch_key, param_name="batch_key")
     eff_donor_key = _sanitize_nomos_covariate(target, donor_key, param_name="donor_key")
+    fit_batch_key, fit_donor_key = eff_batch_key, eff_donor_key
+    if eff_batch_key is not None and eff_donor_key is not None:
+        # Nomos raises if given both, so pass one label per batch and donor pair.
+        cols = [target.obs[k] if isinstance(k, str) else k for k in (eff_batch_key, eff_donor_key)]
+        fit_batch_key, fit_donor_key = pd.factorize(pd.MultiIndex.from_arrays(cols))[0], None
 
     nomos_params = inspect.signature(nomos.fit).parameters
     fit_kwargs: Dict[str, Any] = dict(
@@ -1183,10 +1191,10 @@ def grn(
         device=device,
         seed=seed,
     )
-    if eff_batch_key is not None and "batch_key" in nomos_params:
-        fit_kwargs["batch_key"] = eff_batch_key
-    if eff_donor_key is not None and "donor_key" in nomos_params:
-        fit_kwargs["donor_key"] = eff_donor_key
+    if fit_batch_key is not None and "batch_key" in nomos_params:
+        fit_kwargs["batch_key"] = fit_batch_key
+    if fit_donor_key is not None and "donor_key" in nomos_params:
+        fit_kwargs["donor_key"] = fit_donor_key
 
     res = nomos.fit(target, **fit_kwargs)
     res.to_anndata(target, key=key_added)
