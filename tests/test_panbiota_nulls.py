@@ -161,6 +161,42 @@ def test_null_class2_order_invariance_scrna(axis):
 
 
 @pytest.mark.skipif(
+    not _has("meridian", "fissure", "solstice", "intaglio"),
+    reason="Spatial/ATAC backends not installed",
+)
+@pytest.mark.parametrize("axis", ["cells", "genes"])
+def test_null_class2_order_invariance_spatial_and_atac(axis):
+    """Class 2: Reordered input keeps domains, SVG and cluster calls; shuffled positions remove them."""
+    from sklearn.metrics import adjusted_rand_score
+
+    rng = np.random.default_rng(5)
+    spots = _make_homogeneous_spatial_null(16, n_genes=40, seed=5)
+    tiles = _make_homogeneous_atac_null(240, seed=5)
+    left, first = spots.obsm["spatial"][:, 0] < 8, np.arange(240) < 120
+    spots.X[np.ix_(left, range(8))] += rng.poisson(6.0, (left.sum(), 8))
+    spots.X[np.ix_(~left, range(8, 16))] += rng.poisson(6.0, ((~left).sum(), 8))
+    tiles.X[np.ix_(first, range(40))] += rng.poisson(1.0, (120, 40))
+    tiles.X[np.ix_(~first, range(40, 80))] += rng.poisson(1.0, (120, 40))
+    for a, run, key, truth in (
+        (spots, pb.run_spatial, schema.SPATIAL_DOMAIN_KEY, left),
+        (tiles, pb.run_atac, schema.CLUSTER_KEY, first),
+    ):
+        perm = rng.permutation(a.shape[axis == "genes"])
+        moved = a[perm].copy() if axis == "cells" else a[:, perm].copy()
+        base, out = (run(x, device="cpu", seed=0, copy=True) for x in (a, moved))
+        assert adjusted_rand_score(truth, base.obs[key]) >= 0.95
+        assert adjusted_rand_score(base.obs[key], out.obs[key].reindex(base.obs_names)) >= 0.95
+        if a is spots:
+            svg, svg_moved = (x.var["solstice_svg_qval"].lt(0.05) for x in (base, out))
+            assert set(svg[svg].index) == set(svg_moved[svg_moved].index) >= {f"G{j}" for j in range(16)}
+
+    spots.obsm["spatial"] = rng.permutation(spots.obsm["spatial"])
+    null = pb.run_spatial(spots, device="cpu", seed=0)
+    assert null.obs[schema.SPATIAL_DOMAIN_KEY].nunique() == 1
+    assert int(null.var["solstice_svg_qval"].lt(0.05).sum()) <= 2  # 5% of 40 genes
+
+
+@pytest.mark.skipif(
     not _has("meniscus", "meridian", "fissure", "fulcrum", "isocline"),
     reason="scRNA backends not installed",
 )

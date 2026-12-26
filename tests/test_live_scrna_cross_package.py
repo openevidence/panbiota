@@ -6,6 +6,9 @@ Covers three multi-donor handoff properties raised in Issue #1:
   2. Shuffled-donor null calibration across DE, DA, and donor-split GRN in pb.run_scrna.
   3. Insufficient-donor (0 residual df) reporting of inference_status='unavailable' and
      n_sig_fdr05=None through pb.run_scrna, preserved across .h5ad round-trip.
+
+One check on data that hold real DE and DA effects:
+  4. Renaming donors changes no call, and exchanging the two conditions only mirrors the effects.
 """
 from __future__ import annotations
 
@@ -223,3 +226,45 @@ def test_live_run_scrna_insufficient_donors_reports_unavailable(tmp_path: Path):
     de_hist_reloaded = [h for h in schema.get_history(reloaded) if h["step"] == "de"][-1]
     assert de_hist_reloaded["meta"]["inference_status"] == "unavailable"
     assert de_hist_reloaded["meta"]["n_sig_fdr05"] is None
+
+
+def _simulate_real_effects(seed: int) -> ad.AnnData:
+    """Planted 3x DE genes, and T0 enriched in "b" by dropping four fifths of its other cells.
+
+    ``mix_conc=200`` keeps donor-to-donor composition noise small, so the DA effect is found on every seed tried.
+    """
+    a = _simulate_multi_donor_scrna(seed, design="separate", de_fold=3.0, mix_conc=200.0)
+    keep = np.random.default_rng(seed).random(a.n_obs) < 1 / 5
+    return a[keep | (a.obs["condition"] == "a") | (a.obs["cell_type"] == "T0")].copy()
+
+
+def _calls(a: ad.AnnData) -> tuple[pd.Series, pd.Series, pd.DataFrame]:
+    """DE calls by gene, DA calls by cell, and the DE table by gene."""
+    table = a.uns[schema.DE_UNS_KEY].set_index("gene").loc[a.var_names]
+    return table["padj"] < 0.05, a.obs[schema.DA_SIG_KEY].astype(bool), table
+
+
+@pytest.mark.skipif(
+    not _has("meniscus", "meridian", "fissure", "rheon", "fulcrum", "isocline", "nomos"),
+    reason="Live scRNA backends (including isocline and nomos) not installed",
+)
+def test_live_run_scrna_donor_names_and_condition_swap():
+    """Renamed donors (sort order reversed) keep every call; swapped conditions flip only the signs."""
+    base = _simulate_real_effects(6)
+    renamed, swapped = base.copy(), base.copy()
+    renamed.obs["donor"] = [f"p{9 - int(d[1:])}" for d in base.obs["donor"]]
+    swapped.obs["condition"] = ["b" if c == "a" else "a" for c in base.obs["condition"]]
+    outs = [
+        pb.run_scrna(a, condition="condition", donor="donor", tfs=_TFS, device="cpu", seed=0)
+        for a in (base, renamed, swapped)
+    ]
+    de, da, table = _calls(outs[0])
+    assert de.sum() >= 3 and da.sum() >= 50  # Not vacuous: there are calls to lose.
+    status = [{h["step"]: h.get("meta", {}).get("inference_status") for h in schema.get_history(o)} for o in outs]
+    assert status[0] == status[1] == status[2]
+    for out, sign in ((outs[1], 1), (outs[2], -1)):
+        de_i, da_i, table_i = _calls(out)
+        pd.testing.assert_series_equal(de_i, de)
+        pd.testing.assert_series_equal(da_i, da)
+        np.testing.assert_allclose(sign * table_i["log2fc"], table["log2fc"], atol=0.01)
+        np.testing.assert_allclose(sign * out.obs[schema.DA_LFC_KEY], outs[0].obs[schema.DA_LFC_KEY], atol=0.01)
