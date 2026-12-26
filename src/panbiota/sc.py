@@ -539,9 +539,11 @@ def traj(
     for col in ("rheon_pseudotime", "rheon_branch", "rheon_fate_entropy", "rheon_cyclic_phase"):
         if col in target.obs.columns:
             outputs.append(f"obs/{col}")
-    for key in ("rheon_fate_probs", "rheon_velocity"):
+    for key in ("rheon_fate_probs", "rheon_velocity", "rheon_velocity_left"):
         if key in target.obsm:
             outputs.append(f"obsm/{key}")
+    if "rheon_velocity_right" in target.uns:
+        outputs.append("uns/rheon_velocity_right")
     if emb_key is not None:
         vel_emb_key = f"rheon_velocity_{emb_key.removeprefix('X_')}"
         if vel_emb_key in target.obsm:
@@ -589,7 +591,7 @@ def da(
     alpha: float = 0.05,
     test_intrinsic: bool = False,
     align: str = "auto",
-    n_draws: int = 250,
+    n_draws: int | None = 250,
     seed: int = 0,
     block_key: str | None = None,
     device: str = "auto",
@@ -678,7 +680,14 @@ def da(
         outputs.append("obs/panbiota_sample")
 
     # Fulcrum returns all-ones FDR when it had no null to draw from (empty latent, or e.g. 1-vs-1 donors).
-    untested = res.calibration_regime == "empty_latent" or getattr(res, "n_draws_used", None) == 0
+    # On fulcrum-sc >= 0.14 with explicit n_draws, 1-vs-1 designs with >=2 leaves still run draws while
+    # clamping p >= p_min_attainable == 1.0, so p_min_attainable >= 1.0 is also unidentifiable/untested.
+    p_min_att = getattr(res, "p_min_attainable", None)
+    untested = (
+        res.calibration_regime == "empty_latent"
+        or getattr(res, "n_draws_used", None) == 0
+        or (p_min_att is not None and float(p_min_att) >= 1.0)
+    )
 
     schema.record_step(
         target,
@@ -1318,8 +1327,9 @@ def spatial(
     model = solstice.SOLSTICE(device=device, operator=operator, seed=seed)
 
     # Use SOLSTICE's exact raw-count detector so behavior is identical with or without scanpy.
-    do_norm = normalize if normalize is not None else bool(_is_raw_integer_counts(target.X))
-    if do_norm:
+    is_raw = bool(_is_raw_integer_counts(target.X))
+    do_norm = normalize if normalize is not None else is_raw
+    if do_norm and is_raw:
         schema.ensure_counts_layer(target)
 
     # Only fall back to local CP10k+log1p for legacy SOLSTICE (<0.6.0) without built-in
@@ -1399,7 +1409,7 @@ def spatial(
         "uns/solstice_meta",
     ]
     slots: Dict[str, str] = {"spatial_domain": f"obs/{schema.SPATIAL_DOMAIN_KEY}"}
-    if do_norm and schema.COUNTS_LAYER in target.layers:
+    if do_norm and is_raw and schema.COUNTS_LAYER in target.layers:
         outputs.append(f"layers/{schema.COUNTS_LAYER}")
         slots["counts"] = f"layers/{schema.COUNTS_LAYER}"
     if schema.LATENT_KEY not in target.obsm or owns_latent:
