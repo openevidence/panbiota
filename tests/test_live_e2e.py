@@ -6,6 +6,7 @@ Each test runs only when its required backend packages are installed in the acti
 from __future__ import annotations
 
 import importlib.util
+from importlib.metadata import version
 from pathlib import Path
 
 import anndata as ad
@@ -496,13 +497,17 @@ def test_live_grn_donor_split_key_and_inference_statuses():
     assert h_dis["meta"]["inference_status"] == "disabled"
     assert h_dis["meta"]["n_selected_edges"] is None
 
-    # Degenerate 1-donor split_key -> unavailable, n_selected_edges is None
+    # A 1-donor split_key leaves nothing to split. Since 2.2.0 Nomos no longer splits and ignores the key.
     ad_1d = adata.copy()
     ad_1d.obs["one_donor"] = "only"
     pb.grn(ad_1d, tf_names=tfs, split_key="one_donor", compute_fdr=True, device="cpu", seed=0)
     h_1d = schema.get_history(ad_1d)[-1]
-    assert h_1d["meta"]["inference_status"] == "unavailable"
-    assert h_1d["meta"]["n_selected_edges"] is None
+    if tuple(int(v) for v in version("nomos-grn").split(".")[:2]) >= (2, 2):
+        assert h_1d["meta"]["inference_status"] == "completed"
+        assert h_1d["meta"]["n_selected_edges"] == int(res_cell.selected.sum())
+    else:
+        assert h_1d["meta"]["inference_status"] == "unavailable"
+        assert h_1d["meta"]["n_selected_edges"] is None
 
 
 @pytest.mark.skipif(
