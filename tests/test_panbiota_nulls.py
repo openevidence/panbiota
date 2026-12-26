@@ -249,6 +249,12 @@ def test_null_class5_structureless_three_sizes():
         assert at_out.uns[schema.PROVENANCE_KEY].get("null_abstention") is True
 
 
+def _in_state_a(n_cells: int) -> np.ndarray:
+    """Planted abundance change for ``_paired_nullable``: state A is 30% of each donor's control cells, 70% of stim."""
+    i = np.arange(n_cells)
+    return i // 12 < np.where(i // 6 % 2 == 1, 14, 6)  # i // 12 counts 0..19 within a donor x condition.
+
+
 def _paired_nullable(n_cells: int = 240) -> ad.AnnData:
     """Paired design held in nullable columns, two of them with missing values."""
     a = _make_homogeneous_scrna_null(n_cells, n_genes=40)
@@ -257,8 +263,9 @@ def _paired_nullable(n_cells: int = 240) -> ad.AnnData:
     a.obs["condition"] = pd.array(i // 6 % 2 == 1, dtype="boolean")
     a.obs["age"] = pd.array([None, *i[1:]], dtype="Int64")
     a.obs["smoker"] = pd.array([None, *(i[1:] % 2 == 1)], dtype="boolean")
-    latent = np.random.default_rng(1).normal(size=(n_cells, 6)) + 2.0 * (i // 6 % 2)[:, None]
-    a.obsm[schema.LATENT_KEY] = latent.astype(np.float32)  # Shifted by condition so the DA field is nonzero.
+    latent = np.random.default_rng(1).normal(size=(n_cells, 6))
+    latent[np.arange(n_cells), np.where(_in_state_a(n_cells), 0, 1)] += 8.0
+    a.obsm[schema.LATENT_KEY] = latent.astype(np.float32)
     return a
 
 
@@ -559,7 +566,8 @@ def test_live_da_de_unchanged_by_schema_drift(drift):
         pb.de(a, condition="condition", donor="donor", backend="cpu")
         lfc.append(a.obs[schema.DA_LFC_KEY].to_numpy())
         tables.append(a.uns[schema.DE_UNS_KEY].select_dtypes("number").to_numpy())
-    assert np.ptp(lfc[0]) > 0
+    in_a = _in_state_a(plain.n_obs)
+    assert lfc[0][in_a].mean() > 0 > lfc[0][~in_a].mean()  # A expands under stim, B shrinks.
     np.testing.assert_array_equal(lfc[0], lfc[1])
     np.testing.assert_array_equal(tables[0], tables[1])
 
