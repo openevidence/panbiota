@@ -147,7 +147,7 @@ def run_scrna(
     if has_factor and has_rep and run_de and formula is not None and condition is None and contrast is None:
         raise ValueError("`formula` without `condition` requires an explicit `contrast` when `run_de=True`.")
 
-    target = adata.copy() if copy else adata
+    target = schema.coerce_anndata(adata, copy=copy)
 
     _sc.pp(target, batch_key=batch_key, device=device, seed=seed, copy=False)
 
@@ -333,7 +333,7 @@ def run_spatial(
             n_threads=n_threads,
         )
     elif adata is not None:
-        target = adata.copy() if copy else adata
+        target = schema.coerce_anndata(adata, copy=copy)
     else:
         raise ValueError("Provide either `adata` or `transcripts_path`.")
     _sc.spatial(

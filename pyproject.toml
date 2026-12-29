@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "panbiota"
-version = "0.3.0"
+version = "0.4.0"
 description = "PANBIOTA: Unified zero-tuning computational biology ecosystem and canonical AnnData/sequence workflow layer across 16 methods."
 readme = "README.md"
 license = "MIT"
@@ -145,6 +145,9 @@ package-dir = { "" = "src" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+panbiota = ["data/*.pbx", "data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

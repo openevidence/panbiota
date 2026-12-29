@@ -28,7 +28,7 @@ def test_import_speed_and_lazy_isolation():
         "dt = time.perf_counter() - t0; "
         "heavy = [m for m in ('anndata', 'scipy', 'pandas', 'torch', 'meniscus', 'meridian', "
         "'fissure', 'rheon', 'fulcrum', 'nomos', 'solstice', 'parallax', 'isocline', "
-        "'intaglio', 'vernier', 'weft', 'chiasm', 'cladon', 'scansion', 'carina', 'orrery', 'panbiota.trio') "
+        "'intaglio', 'vernier', 'weft', 'chiasm', 'cladon', 'scansion', 'carina', 'orrery', 'panbiota.trio', 'panbiota._pbx') "
         "if m in sys.modules]; "
         "print(f'{dt:.4f}|{pb.__version__}|{heavy}')"
     )

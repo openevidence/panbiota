@@ -28,12 +28,14 @@ LATENT_FALLBACK_ORDER = (
     "X_meniscus",
     "X_intaglio",
     "X_solstice",
+    "X_latent",
     "X_pca",
 )
 
 EMBED_FALLBACK_ORDER = (
     EMBED_KEY,
     "X_umap",
+    "X_xy",
 )
 
 CLEAN_LAYER_FALLBACK_ORDER = (
@@ -393,3 +395,28 @@ def write_h5ad(adata: Any, path: Any, **kwargs: Any) -> None:
     finally:
         if has_flag:
             settings.allow_write_nullable_strings = prev
+
+
+def read_anndata(source: Any, *, load_counts: bool = True) -> Any:
+    """Load an `AnnData` from an `.h5ad` path, `.pbx` file/URL/`PbxReader`, or pass through an `AnnData`."""
+    if hasattr(source, "obs") and hasattr(source, "var"):
+        return source
+    from ._pbx import is_pbx_source, read_pbx
+
+    if is_pbx_source(source):
+        return read_pbx(source, as_anndata=True, load_counts=load_counts)
+
+    import anndata as ad
+
+    return ad.read_h5ad(source)
+
+
+def coerce_anndata(adata: Any, *, copy: bool = False, load_counts: bool = True) -> Any:
+    """Accept an in-memory `AnnData` or `.pbx` path/URL/`PbxReader` and return a mutable `AnnData`."""
+    if hasattr(adata, "obs") and hasattr(adata, "var"):
+        return adata.copy() if copy else adata
+    from ._pbx import is_pbx_source, read_pbx
+
+    if is_pbx_source(adata):
+        return read_pbx(adata, as_anndata=True, load_counts=load_counts)
+    return adata.copy() if copy else adata

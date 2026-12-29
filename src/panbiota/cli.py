@@ -21,10 +21,9 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def _cmd_info(args: argparse.Namespace) -> int:
-    import anndata as ad
-    from .schema import summarize_anndata
+    from .schema import read_anndata, summarize_anndata
 
-    adata = ad.read_h5ad(args.h5ad)
+    adata = read_anndata(args.h5ad, load_counts=False)
     summary = summarize_anndata(adata)
     if args.json:
         print(json.dumps(summary, indent=2))
@@ -41,11 +40,10 @@ def _cmd_info(args: argparse.Namespace) -> int:
 
 
 def _cmd_run_scrna(args: argparse.Namespace) -> int:
-    import anndata as ad
     from .pipelines import run_scrna
-    from .schema import write_h5ad
+    from .schema import read_anndata, write_h5ad
 
-    adata = ad.read_h5ad(args.input)
+    adata = read_anndata(args.input)
     tfs = [t.strip() for t in args.tfs.split(",") if t.strip()] if args.tfs else None
     run_scrna(
         adata,
@@ -69,11 +67,10 @@ def _cmd_run_scrna(args: argparse.Namespace) -> int:
 
 
 def _cmd_run_spatial(args: argparse.Namespace) -> int:
-    import anndata as ad
     from .pipelines import run_spatial
-    from .schema import write_h5ad
+    from .schema import read_anndata, write_h5ad
 
-    adata = ad.read_h5ad(args.input)
+    adata = read_anndata(args.input)
     run_spatial(
         adata,
         spatial_key=args.spatial_key,
@@ -124,13 +121,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_doc.add_argument("--no-accel", action="store_true", help="Skip GPU/native acceleration probes.")
     p_doc.set_defaults(func=_cmd_doctor)
 
-    p_info = sub.add_parser("info", help="Inspect canonical PANBIOTA slots and provenance history in an .h5ad.")
-    p_info.add_argument("h5ad", help="Path to an .h5ad file.")
+    p_info = sub.add_parser("info", help="Inspect canonical PANBIOTA slots and provenance history in an .h5ad or .pbx file.")
+    p_info.add_argument("h5ad", help="Path (or URL) to an .h5ad or .pbx file.")
     p_info.add_argument("--json", action="store_true", help="Emit JSON summary.")
     p_info.set_defaults(func=_cmd_info)
 
-    p_sc = sub.add_parser("run-scrna", help="Run the end-to-end zero-tuning scRNA-seq pipeline on an .h5ad.")
-    p_sc.add_argument("input", help="Input raw-count .h5ad path.")
+    p_sc = sub.add_parser("run-scrna", help="Run the end-to-end zero-tuning scRNA-seq pipeline on an .h5ad or .pbx file.")
+    p_sc.add_argument("input", help="Input raw-count .h5ad or .pbx path (or URL).")
     p_sc.add_argument("-o", "--output", required=True, help="Output .h5ad path.")
     p_sc.add_argument("--batch-key", default=None, help="Batch column in adata.obs.")
     p_sc.add_argument("--condition", default=None, help="Condition column for DA/DE.")
@@ -146,8 +143,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_sc.add_argument("--seed", type=int, default=0, help="Random seed.")
     p_sc.set_defaults(func=_cmd_run_scrna)
 
-    p_sp = sub.add_parser("run-spatial", help="Run the end-to-end SOLSTICE spatial pipeline on an .h5ad.")
-    p_sp.add_argument("input", help="Input spatial .h5ad path.")
+    p_sp = sub.add_parser("run-spatial", help="Run the end-to-end SOLSTICE spatial pipeline on an .h5ad or .pbx file.")
+    p_sp.add_argument("input", help="Input spatial .h5ad or .pbx path (or URL).")
     p_sp.add_argument("-o", "--output", required=True, help="Output .h5ad path.")
     p_sp.add_argument("--spatial-key", default="spatial", help="Coordinate key in adata.obsm.")
     p_sp.add_argument("--n-domains", type=int, default=None, help="Optional domain count (default: auto).")

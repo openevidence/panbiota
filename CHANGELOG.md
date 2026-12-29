@@ -2,6 +2,20 @@
 
 All notable changes to `panbiota` are documented in this file.
 
+## 0.4.0 (2026-12-29)
+
+- **Native zero-dependency PBX1 v1 (`.pbx`) ingestion & pass-through:** Added `pb.open_pbx`, `pb.read`, `pb.read_pbx`, `pb.pbx_fixture`, `pb.is_pbx_source`, `pb.PbxReader`, and `pb.PbxError` with CRC-32 verification (`verify()`), local and HTTP(S) byte-range streaming, Zstandard cell-chunk decoding with pure-stdlib deflate-raw gene-shard fallback, held-back legacy block filtering, and transparent `.pbx` pass-through across all AnnData wrappers (`pb.pp`, `pb.embed`, `pb.cluster`, `pb.traj`, `pb.da`, `pb.de`, `pb.de_bulk`, `pb.grn`, `pb.spatial`, `pb.atac`), pipelines (`pb.run_scrna`, `pb.run_spatial`, `pb.run_atac`), `pb.explore`, and CLI (`info`, `run-scrna`, `run-spatial`).
+- **Bundled `.pbx` v1 test fixture:** Shipped `tiny_fixture.pbx` (64 cells x 24 genes, small integers + fractional counts + float32 escapes, cell chunks + gene shards) and `tiny_fixture_expected.json` (SHA-256 and exact `expected_gene_totals`) accessible via `pb.pbx_fixture()`, verified for both local file reads and HTTP `206 Partial Content` byte-range reads.
+- **Cross-package compatibility & correctness fixes merged since `0.3.0`:**
+  - `pb.de`: supports `isocline>=1.0.0` (omitting deprecated `compute_stratum_shrink` by default and accepting `"within"`/`"between"` `block_mode`).
+  - `pb.da`: resolves explicit-design `condition` contrasts (instead of testing the first term), supports numeric contrast vectors in `pb.run_scrna`, records `inference_status` (`"completed"`/`"unavailable"` with `n_sig_cells=None`), and warns when `block_key` duplicates 2-condition auto-paired donor strata.
+  - `pb.pp` & `pb.de`: forwards keyword-only `sample_key=` (`pb.pp`) and `block=` (`pb.de`).
+  - `pb.grn`: combines `(batch_key, donor_key)` pairs when both are supplied for `nomos-grn>=2.0`, and rejects ambiguous duplicate TF names cleanly.
+  - `pb.spatial`: refreshes `X_panbiota` when owned by prior `X_solstice` and gates signaling history on active `lr_pairs`/`prior_free`.
+  - `pb.traj`: raises on read-only backed AnnData (`backed="r"`).
+  - `pb.index_proteins` / `pb.search` / `pb.tree` / `run_genomics`: supports `parallax-align>=0.8.0` (`encode_chunk`, `tblastn`/`tblastx`), aligns `pb.tree` with CLADON's calibrated defaults, and supports gzipped `protein_db` FASTAs with hit-ID filtering.
+  - `schema`: handles pandas/PyArrow nullable columns across `pb.da`, `pb.de`, `pb.de_bulk`, and `schema.write_h5ad`, extends `inference_status` across `pb.traj`/`pb.da`/`pb.spatial`/`pb.segment`, and logs upstream doublet-probability summary metadata.
+
 ## 0.3.0
 
 - Re-landed raw-count normalization delegation to `SOLSTICE >= 0.6.0` without Scanpy (PR #5) and pinned `solstice-spatial>=0.7.3` across all extras and `_registry.py` (cutting full-DLPFC Poisson null false SVGs from 7,793 to 0, lifting ARI from 0.530 to 0.571, and saving 157 MiB `pb.spatial` peak RSS at +43% 16-thread / +29% 1-thread full-DLPFC wall time).

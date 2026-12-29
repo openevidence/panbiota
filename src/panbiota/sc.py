@@ -262,8 +262,9 @@ def pp(
     meniscus, spec, version = load_backend("pp", caller="pb.pp")
     t0 = time.perf_counter()
 
-    if sample_key is not None and sample_key not in adata.obs.columns:
-        raise KeyError(f"Column {sample_key!r} not found in adata.obs {list(adata.obs.columns)}.")
+    src = schema.coerce_anndata(adata, copy=False)
+    if sample_key is not None and sample_key not in src.obs.columns:
+        raise KeyError(f"Column {sample_key!r} not found in adata.obs {list(src.obs.columns)}.")
 
     model = meniscus.Meniscus(device=device, seed=seed)
     extra_fit_kwargs: Dict[str, Any] = {}
@@ -280,7 +281,9 @@ def pp(
             )
         extra_fit_kwargs["sample_key"] = sample_key
 
-    target = adata.copy() if copy else adata
+    if empty_adata is not None:
+        empty_adata = schema.coerce_anndata(empty_adata, copy=False)
+    target = src.copy() if (copy and src is adata) else src
     counts_layer = schema.ensure_counts_layer(target, layer=layer)
 
     model.fit_transform(
@@ -369,7 +372,7 @@ def embed(
     meridian, spec, version = load_backend("embed", caller="pb.embed")
     t0 = time.perf_counter()
 
-    target = adata.copy() if copy else adata
+    target = schema.coerce_anndata(adata, copy=copy)
     if neighbors_key is not None and use_rep is not None:
         raise ValueError("Specify at most one of `use_rep` and `neighbors_key`.")
 
@@ -439,7 +442,7 @@ def cluster(
     fissure_mod, spec, version = load_backend("cluster", caller="pb.cluster")
     t0 = time.perf_counter()
 
-    target = adata.copy() if copy else adata
+    target = schema.coerce_anndata(adata, copy=copy)
     rep = schema.resolve_latent(target, use_rep=use_rep, allow_X=True)
     mat = target.X if rep == "X" else target.obsm[rep]
     if mat.shape[1] == 0:
@@ -495,7 +498,7 @@ def traj(
     rheon, spec, version = load_backend("traj", caller="pb.traj")
     t0 = time.perf_counter()
 
-    target = adata.copy() if copy else adata
+    target = schema.coerce_anndata(adata, copy=copy)
     if getattr(target, "isbacked", False) and getattr(getattr(target, "file", None), "_filemode", "r") == "r":
         raise ValueError(
             "pb.traj() cannot write trajectory results to a read-only backed AnnData "
@@ -602,7 +605,7 @@ def da(
     fulcrum, spec, version = load_backend("da", caller="pb.da")
     t0 = time.perf_counter()
 
-    target = adata.copy() if copy else adata
+    target = schema.coerce_anndata(adata, copy=copy)
     rep = schema.resolve_latent(target, use_rep=use_rep, allow_X=False)
     c_layer = schema.resolve_counts_layer(target, layer=layer) if test_intrinsic else layer
     eff_sample_arg = sample_key or donor
@@ -775,6 +778,7 @@ def de(
     isocline, spec, version = load_backend("de", caller="pb.de")
     t0 = time.perf_counter()
 
+    src = schema.coerce_anndata(adata, copy=False)
     extra_de_kwargs: Dict[str, Any] = {}
     if block is not None:
         import inspect
@@ -784,9 +788,9 @@ def de(
                 raise ValueError(
                     f"block column {block!r} not found in donor_metadata {list(donor_metadata.columns)}."
                 )
-        elif block not in adata.obs.columns:
+        elif block not in src.obs.columns:
             raise ValueError(
-                f"block column {block!r} not found in adata.obs {list(adata.obs.columns)}."
+                f"block column {block!r} not found in adata.obs {list(src.obs.columns)}."
             )
         de_params = inspect.signature(isocline.de).parameters
         if "block" not in de_params and not any(
@@ -798,7 +802,7 @@ def de(
             )
         extra_de_kwargs["block"] = block
 
-    target = adata.copy() if copy else adata
+    target = src.copy() if (copy and src is adata) else src
     c_layer = schema.resolve_counts_layer(target, layer=layer)
     d_key, formula_str, contrast_val = _resolve_sample_design(
         target,
@@ -905,6 +909,16 @@ def de_bulk(
     """Run zero-tuning bulk RNA-seq differential expression with Isocline.
     """
     isocline, _, _ = load_backend("de", caller="pb.de_bulk")
+    if not (hasattr(counts, "shape") or isinstance(counts, (list, tuple))):
+        from ._pbx import is_pbx_source
+
+        if is_pbx_source(counts):
+            pbx_ad = schema.read_anndata(counts)
+            counts = pbx_ad.X
+            if metadata is None:
+                metadata = pbx_ad.obs
+            if gene_names is None:
+                gene_names = list(pbx_ad.var_names)
     return isocline.bulk(
         counts=counts,
         metadata=_numpy_backed_frame(metadata),
@@ -1132,7 +1146,7 @@ def grn(
     nomos, spec, version = load_backend("grn", caller="pb.grn")
     t0 = time.perf_counter()
 
-    target = adata.copy() if copy else adata
+    target = schema.coerce_anndata(adata, copy=copy)
     expr_layer = schema.resolve_counts_layer(target, layer=layer)
 
     gene_names = [str(g) for g in target.var_names]
@@ -1285,7 +1299,7 @@ def spatial(
     import solstice.anndata_io as solstice_anndata_io
 
     t0 = time.perf_counter()
-    target = adata.copy() if copy else adata
+    target = schema.coerce_anndata(adata, copy=copy)
     has_lr_pairs = lr_pairs is not None and len(lr_pairs) > 0
     prev_lat_arr, prev_sol_arr = (
         None if value is None or sp.issparse(value) else np.asarray(value)
@@ -1483,7 +1497,7 @@ def atac(
             )
         input_mode = "fragments"
     elif adata is not None:
-        target = adata.copy() if copy else adata
+        target = schema.coerce_anndata(adata, copy=copy)
         chroms, starts, widths = _parse_region_var(
             target, chrom_col=chrom_col, start_col=start_col, width_col=width_col, end_col=end_col
         )

@@ -6,11 +6,18 @@ from typing import Any
 
 from ._registry import CORE_TOOLS, TOOLS, TOOLS_BY_KEY, MissingBackendError, ToolSpec
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 _LAZY_EXPORTS = {
-    # Modules
+    # Modules & unified AnnData / PBX I/O
     "schema": ("panbiota.schema", None),
+    "read": ("panbiota.schema", "read_anndata"),
+    "open_pbx": ("panbiota._pbx", "open_pbx"),
+    "read_pbx": ("panbiota._pbx", "read_pbx"),
+    "pbx_fixture": ("panbiota._pbx", "pbx_fixture"),
+    "is_pbx_source": ("panbiota._pbx", "is_pbx_source"),
+    "PbxReader": ("panbiota._pbx", "PbxReader"),
+    "PbxError": ("panbiota._pbx", "PbxError"),
     # Single-cell wrappers
     "pp": ("panbiota.sc", "pp"),
     "embed": ("panbiota.sc", "embed"),

@@ -30,25 +30,45 @@ def explore(
 ) -> Any:
     """Launch, build, serve, or inspect an interactive Orrery observatory.
 
-    - ``mode="launch"``: opens Orrery on an in-memory ``AnnData``, ``.h5ad`` path, or ``.orrery`` bundle.
-    - ``mode="build"``: compiles an ``AnnData`` or ``.h5ad`` into a memory-mapped ``.orrery`` bundle in ``out_dir``.
+    - ``mode="launch"``: opens Orrery on an in-memory ``AnnData``, ``.h5ad``/``.pbx`` path or URL, or ``.orrery`` bundle.
+    - ``mode="build"``: compiles an ``AnnData``, ``.h5ad``, or ``.pbx`` into a memory-mapped ``.orrery`` bundle in ``out_dir``.
     - ``mode="serve"``: serves one or more prebuilt ``.orrery`` bundles.
-    - ``mode="info"``: returns metadata summary for an ``.h5ad``/``.orrery`` path (or canonical PANBIOTA
+    - ``mode="info"``: returns metadata summary for an ``.h5ad``/``.pbx``/``.orrery`` path (or canonical PANBIOTA
       summary for an in-memory ``AnnData``).
     """
     is_ad = _is_anndata(source)
-    if mode == "info" and is_ad:
+    is_pbx = False
+    if not is_ad:
+        from ._pbx import is_pbx_source
+
+        is_pbx = is_pbx_source(source)
+
+    if mode == "info" and (is_ad or is_pbx):
         if kwargs:
             raise TypeError(f"Unexpected keyword arguments for mode='info': {', '.join(sorted(kwargs))}")
-        return schema.summarize_anndata(source)
+        ad_obj = schema.read_anndata(source, load_counts=False) if is_pbx else source
+        return schema.summarize_anndata(ad_obj)
+
+    if mode == "serve" and is_pbx:
+        raise TypeError(
+            "`mode='serve'` requires a prebuilt `.orrery` bundle path or `Bundle`; "
+            "use `mode='launch'` or `mode='build'` for a `.pbx` file."
+        )
 
     orrery, _, _ = load_backend("explore", caller="pb.explore")
 
+    if is_pbx and mode in ("launch", "build"):
+        source = schema.read_anndata(source)
+        is_ad = True
+
     if is_ad:
-        if layout is None and schema.EMBED_KEY in source.obsm:
-            layout = schema.EMBED_KEY
-        if space is None and schema.LATENT_KEY in source.obsm:
-            space = schema.LATENT_KEY
+        if layout is None:
+            layout = schema.resolve_embedding(source)
+        if space is None:
+            for cand in (schema.LATENT_KEY, "X_latent"):
+                if cand in source.obsm:
+                    space = cand
+                    break
         if color_by is None:
             for cand in (schema.CLUSTER_KEY, schema.SPATIAL_DOMAIN_KEY, schema.PSEUDOTIME_KEY):
                 if cand in source.obs.columns:
