@@ -1275,7 +1275,7 @@ def spatial(
     spatial_key: str = "spatial",
     n_domains: int | None = None,
     run_svgs: bool = True,
-    lr_pairs: list[dict | tuple] | None = None,
+    lr_pairs: list[dict | tuple] | str | None = None,
     prior_free: bool = True,
     include_nonlinear: bool = True,
     discover_downstream_program: bool = True,
@@ -1291,6 +1291,7 @@ def spatial(
     Writes ``adata.obs["panbiota_spatial_domain"]`` and mirrors ``X_solstice`` to
     ``adata.obsm["X_panbiota"]`` if absent or if it still matches the previous ``X_solstice``.
     """
+    import inspect
     import numpy as np
     import scipy.sparse as sp
 
@@ -1345,17 +1346,29 @@ def spatial(
         norm_arg = False
         normalized_without_scanpy = True
 
-    model.fit_anndata(
-        fit_target,
-        spatial_key=spatial_key,
-        n_domains=n_domains,
-        run_svgs=run_svgs,
-        lr_pairs=lr_pairs,
-        prior_free=prior_free,
-        include_nonlinear=include_nonlinear,
-        discover_downstream_program=discover_downstream_program,
-        normalize=norm_arg,
-    )
+    fit_params = inspect.signature(model.fit_anndata).parameters
+    accepts_varkw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in fit_params.values())
+    fit_kwargs: Dict[str, Any] = {
+        "spatial_key": spatial_key,
+        "n_domains": n_domains,
+        "run_svgs": run_svgs,
+        "lr_pairs": lr_pairs,
+        "normalize": norm_arg,
+    }
+    for kw_name, kw_val in (
+        ("prior_free", prior_free),
+        ("include_nonlinear", include_nonlinear),
+        ("discover_downstream_program", discover_downstream_program),
+    ):
+        if accepts_varkw or kw_name in fit_params:
+            fit_kwargs[kw_name] = kw_val
+
+    _missing_ccc = object()
+    prev_ccc_objs = {
+        k: fit_target.uns.get(k, _missing_ccc)
+        for k in ("solstice_ccc_responses", "solstice_ccc_by_cell_type")
+    }
+    model.fit_anndata(fit_target, **fit_kwargs)
 
     if fit_target is not target:
         for col in ("solstice_domain", "solstice_niche_score"):
@@ -1398,8 +1411,11 @@ def spatial(
     if has_lr_pairs:
         if "solstice_ccc" in target.uns:
             outputs.append("uns/solstice_ccc")
-        if prior_free and "solstice_ccc_downstream" in target.uns:
+        if "prior_free" in fit_kwargs and prior_free and "solstice_ccc_downstream" in target.uns:
             outputs.append("uns/solstice_ccc_downstream")
+        for ccc_k in ("solstice_ccc_responses", "solstice_ccc_by_cell_type"):
+            if ccc_k in target.uns and target.uns[ccc_k] is not prev_ccc_objs[ccc_k]:
+                outputs.append(f"uns/{ccc_k}")
 
     schema.record_step(
         target,

@@ -311,7 +311,7 @@ def run_spatial(
     spatial_key: str = "spatial",
     n_domains: int | None = None,
     run_svgs: bool = True,
-    lr_pairs: list[dict | tuple] | None = None,
+    lr_pairs: list[dict | tuple] | str | None = None,
     run_embed: bool = True,
     device: str = "auto",
     operator: str = "auto",

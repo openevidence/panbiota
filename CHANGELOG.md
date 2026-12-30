@@ -2,6 +2,10 @@
 
 All notable changes to `panbiota` are documented in this file.
 
+## 0.4.2 (2026-12-30)
+
+- **`pb.spatial` / `pb.run_spatial` compatibility with `solstice-spatial>=0.24.0` (#28):** Inspect `SOLSTICE.fit_anndata` before forwarding legacy signaling kwargs (`prior_free`, `include_nonlinear`, `discover_downstream_program`), preventing `TypeError` on `solstice-spatial>=0.24.0` while preserving backwards compatibility with older releases; also record `uns/solstice_ccc_responses` and `uns/solstice_ccc_by_cell_type` in provenance when produced.
+
 ## 0.4.1 (2026-12-30)
 
 - **PBX1 v1 (`packer 1.3.0`) typed gene & boolean column interop:** Added `PbxReader.gene_columns` and `PbxReader.gene_column(name)` (supporting `gene/ensembl_id` with `""` gaps, categorical, boolean, integer, and float32 `gene/<col>` blocks), automatic `var` exposure in `to_dict()` / `to_anndata()`, boolean decoding (`"boolean": true` -> `bool`, including `cell/is_doublet`) in `cell_column()`, `gene_column()`, `to_dict()`, and `to_anndata()`, and aligned `.pbx` `obsm` names with the frozen PBX1 method contract (`X_meridian` for `cell/xy`, plus `X_meniscus` alongside `X_latent` on RNA files).

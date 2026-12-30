@@ -153,7 +153,12 @@ def test_live_spatial_pipeline_end_to_end():
     assert "X_meridian" in adata.obsm
     assert "solstice_svg_qval" in adata.var.columns
     assert "solstice_ccc" in adata.uns
-    assert "solstice_ccc_downstream" in adata.uns
+    import inspect
+
+    if "prior_free" in inspect.signature(sp_model.fit_anndata).parameters:
+        assert "solstice_ccc_downstream" in adata.uns
+    else:
+        assert "solstice_ccc_responses" in adata.uns
     assert adata.uns["solstice_meta"]["normalized"] is True
     assert sp_model._anndata_normalized_ is True
     assert [h["step"] for h in schema.get_history(adata)] == ["spatial", "embed"]
