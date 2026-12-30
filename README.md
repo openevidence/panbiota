@@ -23,6 +23,7 @@ Every tool below is open-source (MIT), live on PyPI, and requires **no dataset-s
 | **Single-Cell & Spatial** | [**SOLSTICE**](https://github.com/openevidence/solstice) | `pip install solstice-spatial` | Spatial tissue domains, spatially variable genes, and cell-cell signaling |
 | **Single-Cell & Spatial** | [**SEPTUM**](https://github.com/openevidence/septum) | `pip install septum` | 2D/3D subcellular spatial transcript-to-cell segmentation |
 | **Single-Cell & Spatial** | [**INTAGLIO**](https://github.com/openevidence/intaglio) | `pip install intaglio-atac` | Peak-free scATAC-seq embedding, TF footprinting, and cis-regulatory linking |
+| **Genomics & Variants** | [**Stadia**](https://github.com/openevidence/stadia) | `pip install stadia` | Universal genomic DNA read and assembly aligner (HiFi, ONT, Illumina PE, assemblies) |
 | **Genomics & Variants** | [**VERNIER**](https://github.com/openevidence/vernier) | `pip install vernier-sc` | Blind-chemistry single-cell short- and long-read mapper and quantifier |
 | **Genomics & Variants** | [**CHIASM**](https://github.com/openevidence/chiasm) | `pip install chiasm` | Unified SNP, indel, mosaic, and structural variant calling |
 | **Genomics & Variants** | [**SOLVUS**](https://github.com/openevidence/solvus) | `pip install solvus` | Joint somatic SNV/indel, allele-specific CNV, purity/ploidy, and clonal caller |
