@@ -1,11 +1,16 @@
 cff-version: 1.2.0
-message: "If you use PANBIOTA in your research, please cite it as below."
+message: "If you use PANBIOTA in your research, please cite it using the metadata below (first author: Alexander Tarashansky; corresponding author: OpenEvidence)."
 title: "PANBIOTA: Unified Zero-Tuning Computational Biology Ecosystem and Canonical Workflow Layer"
+type: software
 version: "0.4.0"
 date-released: "2026-12-29"
 license: MIT
+repository-code: "https://github.com/openevidence/panbiota"
 authors:
   - family-names: Tarashansky
     given-names: Alexander
     affiliation: OpenEvidence
-repository-code: "https://github.com/openevidence/panbiota"
+  - name: OpenEvidence
+contact:
+  - name: OpenEvidence
+    website: "https://www.openevidence.com"

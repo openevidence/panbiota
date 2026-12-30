@@ -115,6 +115,20 @@ panbiota run-spatial slide.pbx -o slide_processed.h5ad
 - **Safe wrapper defaults:** `pb.da` defaults `test_intrinsic=False` and warns when `block_key` duplicates 2-condition auto-paired donor strata; `pb.grn` defaults `use_pseudotime=False`, combines `(batch_key, donor_key)` pairs for Nomos, and rejects ambiguous duplicate TF names; `pb.traj` raises on read-only backed AnnData (`backed="r"`).
 - **Upstream limitations:** Each wrapped method documents its own statistical and scaling limitations in its repository README (for example, seed sensitivity in SVG/GRN selection, binary `0/1` spatial count bypass, unrooted trajectory orientation, and hard-masked FASTAs in gene prediction). Version history is maintained in [CHANGELOG.md](CHANGELOG.md).
 
+## Citation
+
+```bibtex
+@software{tarashansky2026panbiota,
+  author  = {Tarashansky, Alexander and {OpenEvidence}},
+  title   = {PANBIOTA: Unified Zero-Tuning Computational Biology Ecosystem and Canonical Workflow Layer},
+  year    = {2026},
+  url     = {https://github.com/openevidence/panbiota},
+  note    = {Corresponding author: OpenEvidence}
+}
+```
+
+See [`CITATION.cff`](CITATION.cff) for machine-readable metadata.
+
 ## License
 
 MIT License — see [LICENSE](LICENSE). Copyright (c) 2026 Alexander Tarashansky, OpenEvidence.
