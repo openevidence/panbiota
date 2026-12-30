@@ -264,6 +264,15 @@ class PbxReader:
     def cell_columns(self) -> list[str]:
         return [n[5:] for n in self.blocks if n.startswith("cell/")]
 
+    @property
+    def gene_columns(self) -> list[str]:
+        """Extra gene-level columns beyond name, id, detected, and svg (e.g. 'ensembl_id')."""
+        return [
+            n[5:]
+            for n in self.blocks
+            if n.startswith("gene/") and n[5:] not in ("name", "id", "detected", "svg")
+        ]
+
     def gene_names(self) -> list[str]:
         if "gene/name" in self.blocks:
             return list(next(iter(self._read_block("gene/name").values())))
@@ -294,6 +303,19 @@ class PbxReader:
         if "categories" in b:
             cats = np.asarray(b["categories"], dtype=object)
             return cats[arr]
+        if b.get("boolean"):
+            return np.asarray(arr, dtype=bool)
+        return arr
+
+    def gene_column(self, name: str) -> Any:
+        """Read a `gene/<name>` column (e.g. `gene_column('ensembl_id')`), decoding categories & booleans."""
+        b = self.blocks[f"gene/{name}"]
+        arr = next(iter(self._read_block(b["name"]).values()))
+        if "categories" in b:
+            cats = np.asarray(b["categories"], dtype=object)
+            return cats[arr]
+        if b.get("boolean"):
+            return np.asarray(arr, dtype=bool)
         return arr
 
     def iter_cell_chunks(self) -> Iterator[tuple[int, int, np.ndarray, np.ndarray, np.ndarray]]:
@@ -409,14 +431,21 @@ class PbxReader:
             arr = next(iter(self._read_block(b["name"]).values()))
             if "categories" in b:
                 obs[col] = np.asarray(b["categories"], dtype=object)[arr]
+            elif b.get("boolean"):
+                obs[col] = np.asarray(arr, dtype=bool)
             elif isinstance(arr, np.ndarray) and arr.ndim > 1:
-                obsm["spatial" if col == "spatial" else f"X_{col}"] = arr
+                obsm_key = "spatial" if col == "spatial" else ("X_meridian" if col == "xy" else f"X_{col}")
+                obsm[obsm_key] = arr
             else:
                 obs[col] = arr
         lat = self.latent()
         if lat is not None:
             obsm["X_latent"] = lat
+            if self.blocks["latent"].get("source") == "X_meniscus":
+                obsm["X_meniscus"] = lat
         var: dict[str, Any] = {"gene_name": self.gene_names(), "gene_id": self.gene_ids()}
+        for col in self.gene_columns:
+            var[col] = self.gene_column(col)
         if "gene/svg" in self.blocks:
             b_svg = self.blocks["gene/svg"]
             svg = self._read_block("gene/svg")
@@ -450,13 +479,18 @@ class PbxReader:
             arr = next(iter(self._read_block(b["name"]).values()))
             if "categories" in b:
                 obs[col] = pd.Categorical.from_codes(arr, b["categories"])
+            elif b.get("boolean"):
+                obs[col] = np.asarray(arr, dtype=bool)
             elif isinstance(arr, np.ndarray) and arr.ndim > 1:
-                obsm["spatial" if col == "spatial" else f"X_{col}"] = arr
+                obsm_key = "spatial" if col == "spatial" else ("X_meridian" if col == "xy" else f"X_{col}")
+                obsm[obsm_key] = arr
             else:
                 obs[col] = arr
         lat = self.latent()
         if lat is not None:
             obsm["X_latent"] = lat
+            if self.blocks["latent"].get("source") == "X_meniscus":
+                obsm["X_meniscus"] = lat
         X = self.read_counts_csr() if load_counts else None
         a = ad.AnnData(
             X=X,
@@ -464,6 +498,15 @@ class PbxReader:
             var=pd.DataFrame({"gene_name": self.gene_names()}, index=pd.Index(self.gene_ids(), name="gene_id")),
             obsm=obsm,
         )
+        for col in self.gene_columns:
+            b = self.blocks[f"gene/{col}"]
+            arr = next(iter(self._read_block(b["name"]).values()))
+            if "categories" in b:
+                a.var[col] = pd.Categorical.from_codes(arr, b["categories"])
+            elif b.get("boolean"):
+                a.var[col] = np.asarray(arr, dtype=bool)
+            else:
+                a.var[col] = arr
         if "gene/svg" in self.blocks:
             b_svg = self.blocks["gene/svg"]
             svg = self._read_block("gene/svg")

@@ -11,31 +11,38 @@
 
 Every tool below is open-source (MIT), live on PyPI, and requires **no dataset-specific tuning**:
 
-| Domain | Tool | Install | What it does |
-| :--- | :--- | :--- | :--- |
-| **Single-Cell & Spatial** | [**Meniscus**](https://github.com/openevidence/meniscus) | `pip install meniscus-sc` | Ambient RNA removal, doublet scoring, denoising, and batch integration |
-| **Single-Cell & Spatial** | [**MERIDIAN**](https://github.com/openevidence/meridian) | `pip install meridian-embed` | Multi-scale 2D/3D manifold embedding with online zero-drift transform |
-| **Single-Cell & Spatial** | [**FISSURE**](https://github.com/openevidence/fissure) | `pip install fissure-cluster` | Zero-tuning hierarchical clustering and online label assignment |
-| **Single-Cell & Spatial** | [**Rheon**](https://github.com/openevidence/rheon) | `pip install rheon-sc` | Splicing-free manifold flow, pseudotime, cell cycles, and fate inference |
-| **Single-Cell & Spatial** | [**Fulcrum**](https://github.com/openevidence/fulcrum) | `pip install fulcrum-sc` | Cluster-free, donor-aware differential abundance and state-shift testing |
-| **Single-Cell & Spatial** | [**Isocline**](https://github.com/openevidence/isocline) | `pip install isocline` | Donor-aware continuous single-cell and bulk differential expression |
-| **Single-Cell & Spatial** | [**Nomos**](https://github.com/openevidence/nomos) | `pip install nomos-grn` | Causal gene regulatory network inference and perturbation simulation |
-| **Single-Cell & Spatial** | [**SOLSTICE**](https://github.com/openevidence/solstice) | `pip install solstice-spatial` | Spatial tissue domains, spatially variable genes, and cell-cell signaling |
-| **Single-Cell & Spatial** | [**SEPTUM**](https://github.com/openevidence/septum) | `pip install septum` | 2D/3D subcellular spatial transcript-to-cell segmentation |
-| **Single-Cell & Spatial** | [**INTAGLIO**](https://github.com/openevidence/intaglio) | `pip install intaglio-atac` | Peak-free scATAC-seq embedding, TF footprinting, and cis-regulatory linking |
-| **Genomics & Variants** | [**Stadia**](https://github.com/openevidence/stadia) | `pip install stadia` | Universal genomic DNA read and assembly aligner (HiFi, ONT, Illumina PE, assemblies) |
-| **Genomics & Variants** | [**VERNIER**](https://github.com/openevidence/vernier) | `pip install vernier-sc` | Blind-chemistry single-cell short- and long-read mapper and quantifier |
-| **Genomics & Variants** | [**CHIASM**](https://github.com/openevidence/chiasm) | `pip install chiasm` | Unified SNP, indel, mosaic, and structural variant calling |
-| **Genomics & Variants** | [**SOLVUS**](https://github.com/openevidence/solvus) | `pip install solvus` | Joint somatic SNV/indel, allele-specific CNV, purity/ploidy, and clonal caller |
-| **Assembly & Annotation** | [**Carina**](https://github.com/openevidence/carina) | `pip install carina-asm` | Haplotype-resolved de novo genome assembly and trio phasing |
-| **Assembly & Annotation** | [**WEFT**](https://github.com/openevidence/weft) | `pip install weft-asm` | De novo and reference-guided isoform transcriptome assembly |
-| **Assembly & Annotation** | [**SCANSION**](https://github.com/openevidence/scansion) | `pip install scansion` | Zero-retrain eukaryotic and prokaryotic gene prediction |
-| **Assembly & Annotation** | [**PARALLAX**](https://github.com/openevidence/parallax) | `pip install parallax-align` | Structure-aware protein and translated-DNA remote homology search |
-| **Assembly & Annotation** | [**CLADON**](https://github.com/openevidence/cladon) | `pip install cladon` | Structure-aware multiple sequence alignment and maximum-likelihood phylogeny |
-| **Proteomics, Genetics & Metagenomics** | [**CUPELLA**](https://github.com/openevidence/cupella) | `pip install cupella` | Entrapment-audited DIA/DDA mass-spectrometry proteomics and PTM localization |
-| **Proteomics, Genetics & Metagenomics** | [**APSIDAL**](https://github.com/openevidence/apsidal) | `pip install apsidal` | LD-mismatch-robust GWAS fine-mapping, colocalization, and variant-to-gene linking |
-| **Proteomics, Genetics & Metagenomics** | [**LITTORAL**](https://github.com/openevidence/littoral) | `pip install littoral` | Low-RAM clinical metagenomics profiler, pathogen detector, and AMR caller |
-| **Visualization & Ecosystem** | [**Orrery**](https://github.com/openevidence/orrery) | `pip install orrery-sc` | Interactive billion-scale single-cell observatory for `.h5ad` and `.pbx` datasets |
+**Single-Cell & Spatial**
+- [**Meniscus**](https://github.com/openevidence/meniscus) (`pip install meniscus-sc`) — Ambient RNA removal, doublet scoring, denoising, and batch integration.
+- [**MERIDIAN**](https://github.com/openevidence/meridian) (`pip install meridian-embed`) — Multi-scale 2D/3D manifold embedding with online zero-drift transform.
+- [**FISSURE**](https://github.com/openevidence/fissure) (`pip install fissure-cluster`) — Zero-tuning hierarchical clustering and online label assignment.
+- [**Rheon**](https://github.com/openevidence/rheon) (`pip install rheon-sc`) — Splicing-free manifold flow, pseudotime, cell cycles, and fate inference.
+- [**Fulcrum**](https://github.com/openevidence/fulcrum) (`pip install fulcrum-sc`) — Cluster-free, donor-aware differential abundance and state-shift testing.
+- [**Isocline**](https://github.com/openevidence/isocline) (`pip install isocline`) — Donor-aware continuous single-cell and bulk differential expression.
+- [**Nomos**](https://github.com/openevidence/nomos) (`pip install nomos-grn`) — Causal gene regulatory network inference and perturbation simulation.
+- [**SOLSTICE**](https://github.com/openevidence/solstice) (`pip install solstice-spatial`) — Spatial tissue domains, spatially variable genes, and cell-cell signaling.
+- [**SEPTUM**](https://github.com/openevidence/septum) (`pip install septum`) — 2D/3D subcellular spatial transcript-to-cell segmentation.
+- [**INTAGLIO**](https://github.com/openevidence/intaglio) (`pip install intaglio-atac`) — Peak-free scATAC-seq embedding, TF footprinting, and cis-regulatory linking.
+
+**Genomics & Variants**
+- [**Stadia**](https://github.com/openevidence/stadia) (`pip install stadia`) — Universal genomic DNA read and assembly aligner (HiFi, ONT, Illumina PE, assemblies).
+- [**VERNIER**](https://github.com/openevidence/vernier) (`pip install vernier-sc`) — Blind-chemistry single-cell short- and long-read mapper and quantifier.
+- [**CHIASM**](https://github.com/openevidence/chiasm) (`pip install chiasm`) — Unified SNP, indel, mosaic, and structural variant calling.
+- [**SOLVUS**](https://github.com/openevidence/solvus) (`pip install solvus`) — Joint somatic SNV/indel, allele-specific CNV, purity/ploidy, and clonal caller.
+
+**Assembly & Annotation**
+- [**Carina**](https://github.com/openevidence/carina) (`pip install carina-asm`) — Haplotype-resolved de novo genome assembly and trio phasing.
+- [**WEFT**](https://github.com/openevidence/weft) (`pip install weft-asm`) — De novo and reference-guided isoform transcriptome assembly.
+- [**SCANSION**](https://github.com/openevidence/scansion) (`pip install scansion`) — Zero-retrain eukaryotic and prokaryotic gene prediction.
+- [**PARALLAX**](https://github.com/openevidence/parallax) (`pip install parallax-align`) — Structure-aware protein and translated-DNA remote homology search.
+- [**CLADON**](https://github.com/openevidence/cladon) (`pip install cladon`) — Structure-aware multiple sequence alignment and maximum-likelihood phylogeny.
+
+**Proteomics, Genetics & Metagenomics**
+- [**CUPELLA**](https://github.com/openevidence/cupella) (`pip install cupella`) — Entrapment-audited DIA/DDA mass-spectrometry proteomics and PTM localization.
+- [**APSIDAL**](https://github.com/openevidence/apsidal) (`pip install apsidal`) — LD-mismatch-robust GWAS fine-mapping, colocalization, and variant-to-gene linking.
+- [**LITTORAL**](https://github.com/openevidence/littoral) (`pip install littoral`) — Low-RAM clinical metagenomics profiler, pathogen detector, and AMR caller.
+
+**Visualization & Ecosystem**
+- [**Orrery**](https://github.com/openevidence/orrery) (`pip install orrery-sc`) — Interactive billion-scale single-cell observatory for `.h5ad` and `.pbx` datasets.
 
 ## Why PANBIOTA?
 

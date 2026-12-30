@@ -335,7 +335,7 @@ def test_pbx_reader_bit_exact_counts_fallback_and_dict_parity(tmp_path: Path):
     np.testing.assert_array_equal(d_loaded["X"].toarray(), X_true.toarray())
     assert list(ad_loaded.obs["donor"].astype(str)) == [f"d{i % 4}" for i in range(16)]
     assert "spatial" in ad_loaded.obsm and ad_loaded.obsm["spatial"].shape == (16, 2)
-    assert "X_xy" in ad_loaded.obsm and ad_loaded.obsm["X_xy"].shape == (16, 2)
+    assert "X_meridian" in ad_loaded.obsm and ad_loaded.obsm["X_meridian"].shape == (16, 2)
     assert "X_latent" in ad_loaded.obsm and ad_loaded.obsm["X_latent"].shape == (16, 4)
     assert ad_loaded.uns["pbx"]["dataset"] == "unit_pbx"
     assert list(ad_loaded.var["svg_category"].astype(str)) == ["high", "high", "high", "ns", "ns", "ns"]
@@ -343,7 +343,7 @@ def test_pbx_reader_bit_exact_counts_fallback_and_dict_parity(tmp_path: Path):
 
     # Schema resolves PBX latent and embedding keys automatically
     assert schema.resolve_latent(ad_loaded) == "X_latent"
-    assert schema.resolve_embedding(ad_loaded) == "X_xy"
+    assert schema.resolve_embedding(ad_loaded) == "X_meridian"
 
     # Unified pb.read handles .pbx, .h5ad, and AnnData seamlessly
     h5_path = tmp_path / "copy.h5ad"
@@ -636,7 +636,7 @@ def test_pipelines_explore_and_cli_accept_pbx_end_to_end(tmp_path: Path, capsys)
         with mock.patch("panbiota._explore.load_backend", return_value=(fake_orrery, pb.TOOLS_BY_KEY["explore"], "0.1.0")):
             assert pb.explore(pbx_path, mode="launch", open_browser=False) == "ok_launch"
             launch_kw = fake_orrery.launch.call_args.kwargs
-            assert launch_kw["layout"] == "X_xy"
+            assert launch_kw["layout"] == "X_meridian"
             assert launch_kw["space"] == "X_latent"
             assert pb.explore(pbx_path, mode="build", out_dir=tmp_path / "orr_out") == tmp_path / "bundle.orrery"
 
@@ -806,3 +806,118 @@ def test_pbx_hides_held_back_legacy_blocks(tmp_path: Path):
     assert "valid_score" in ad_obj.obs.columns
     for hidden in ("pseudotime", "flow", "branch", "fates", "fate_entropy", "cyclic_phase", "growth_rate"):
         assert hidden not in ad_obj.obs.columns
+
+
+def test_pbx_gene_columns_ensembl_id_boolean_and_rna_obsm_contract(tmp_path: Path):
+    """PbxReader.gene_columns / gene_column() decode typed gene/<col> blocks (incl. gene/ensembl_id with '' gaps),
+    boolean cell/gene columns, X_meridian, and RNA X_meniscus alias cleanly through to_dict(), to_anndata(), and .h5ad."""
+    rng = np.random.default_rng(42)
+    n_cells, n_genes = 12, 5
+    X = sp.csr_matrix(rng.poisson(2.0, size=(n_cells, n_genes)).astype(np.float32))
+    p = _write_pbx(
+        tmp_path / "packer_130.pbx",
+        X,
+        barcodes=[f"bc_{i}" for i in range(n_cells)],
+        gene_ids=[f"T2T_{j}" for j in range(n_genes)],
+        gene_names=[f"SYM_{j}" for j in range(n_genes)],
+        xy=rng.normal(size=(n_cells, 2)).astype(np.float32),
+        latent=rng.normal(size=(n_cells, 4)).astype(np.float32),
+        meta={"dataset": "t2t_human", "modality": "rna", "packer": "1.3.0"},
+    )
+    # Append packer 1.3.0 typed gene/<col> & boolean cell/is_doublet blocks via _write_pbx low-level helpers
+    # Rebuild cleanly with extra blocks directly
+    from panbiota._pbx import _decompress, CODEC_DEFLATE, HEADER
+
+    raw_bytes = p.read_bytes()
+    h = HEADER.unpack(raw_bytes[:64])
+    dir_off, dir_len, dir_raw_len, data_off = int(h[6]), int(h[7]), int(h[8]), int(h[10])
+    directory = json.loads(_decompress(raw_bytes[dir_off : dir_off + dir_len], CODEC_DEFLATE, dir_raw_len))
+    payload = bytearray(raw_bytes[data_off:])
+
+    def _add_extra(name: str, btype: str, aname: str, adtype: str, ashape: list[int], abytes: bytes, afilter: str = "none", extra: dict | None = None):
+        rem = len(payload) & 7
+        if rem:
+            payload.extend(b"\x00" * (8 - rem))
+        packed = _deflate_raw(abytes)
+        off = len(payload)
+        payload.extend(packed)
+        blk: dict[str, object] = {
+            "name": name,
+            "type": btype,
+            "codec": CODEC_DEFLATE,
+            "offset": off,
+            "size": len(packed),
+            "raw": len(abytes),
+            "crc": zlib.crc32(packed) & 0xFFFFFFFF,
+            "arrays": [{"name": aname, "dtype": adtype, "shape": ashape, "filter": afilter, "at": 0, "bytes": len(abytes)}],
+        }
+        if extra:
+            blk.update(extra)
+        directory["blocks"].append(blk)
+
+    ensembl_ids = ["ENSG000001", "", "ENSG000003", "ENSG000003", ""]
+    biotype_cats = ["lncRNA", "protein_coding"]
+    biotype_codes = np.array([1, 0, 1, 1, 0], dtype="|u1")
+    is_tf = np.array([1, 0, 0, 1, 0], dtype="|u1")
+    gc_vals = np.array([0.45, 0.52, 0.61, 0.39, 0.50], dtype="<f4")
+    exon_cnt = np.array([3, 1, 8, 2, 5], dtype="<i4")
+    is_doublet = np.array([0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], dtype="|u1")
+
+    for blk in directory["blocks"]:
+        if blk["name"] == "latent":
+            blk["source"] = "X_meniscus"
+    _add_extra("gene/ensembl_id", "gene", "ensembl_id", "utf8", [n_genes], "\n".join(ensembl_ids).encode("utf-8"))
+    _add_extra("gene/biotype", "gene", "biotype", "u8", [n_genes], biotype_codes.tobytes(), extra={"categories": biotype_cats})
+    _add_extra("gene/is_tf", "gene", "is_tf", "u8", [n_genes], is_tf.tobytes(), extra={"boolean": True})
+    _add_extra("gene/gc_content", "gene", "gc_content", "f32", [n_genes], _shuffle(gc_vals), afilter="shuffle")
+    _add_extra("gene/exon_count", "gene", "exon_count", "i32", [n_genes], _shuffle(exon_cnt), afilter="shuffle")
+    _add_extra("cell/is_doublet", "view", "is_doublet", "u8", [n_cells], is_doublet.tobytes(), extra={"boolean": True})
+
+    new_dir_raw = json.dumps(directory, separators=(",", ":")).encode("utf-8")
+    new_dir_packed = _deflate_raw(new_dir_raw)
+    dir_pad = (8 - ((64 + len(new_dir_packed)) & 7)) & 7
+    new_data_off = 64 + len(new_dir_packed) + dir_pad
+    new_file_len = new_data_off + len(payload)
+    hdr_wo_crc = struct.pack(
+        "<8sHHIQIIIIIIQI",
+        MAGIC, VERSION, 64, int(h[3]), n_cells, n_genes,
+        64, len(new_dir_packed), len(new_dir_raw), zlib.crc32(new_dir_packed) & 0xFFFFFFFF,
+        new_data_off, new_file_len, new_data_off,
+    )
+    p130 = tmp_path / "packer_130_typed.pbx"
+    p130.write_bytes(hdr_wo_crc + struct.pack("<I", zlib.crc32(hdr_wo_crc) & 0xFFFFFFFF) + new_dir_packed + (b"\x00" * dir_pad) + bytes(payload))
+
+    with pb.open_pbx(p130) as f:
+        f.verify()
+        assert f.gene_columns == ["ensembl_id", "biotype", "is_tf", "gc_content", "exon_count"]
+        assert f.gene_column("ensembl_id") == ensembl_ids
+        assert list(f.gene_column("biotype")) == ["protein_coding", "lncRNA", "protein_coding", "protein_coding", "lncRNA"]
+        got_tf = f.gene_column("is_tf")
+        assert got_tf.dtype == np.bool_ and list(got_tf) == [True, False, False, True, False]
+        np.testing.assert_array_equal(f.gene_column("gc_content"), gc_vals)
+        np.testing.assert_array_equal(f.gene_column("exon_count"), exon_cnt)
+        got_dbl = f.cell_column("is_doublet")
+        assert got_dbl.dtype == np.bool_ and list(got_dbl) == [bool(x) for x in is_doublet]
+
+        d = f.to_dict()
+        assert d["var"]["ensembl_id"] == ensembl_ids
+        assert d["var"]["is_tf"].dtype == np.bool_
+        assert d["obs"]["is_doublet"].dtype == np.bool_
+        assert "X_meridian" in d["obsm"] and "X_latent" in d["obsm"] and "X_meniscus" in d["obsm"]
+
+        a = f.to_anndata()
+        assert list(a.var["ensembl_id"]) == ensembl_ids
+        assert list(a.var["biotype"].astype(str)) == ["protein_coding", "lncRNA", "protein_coding", "protein_coding", "lncRNA"]
+        assert a.var["is_tf"].dtype == np.bool_ and list(a.var["is_tf"]) == [True, False, False, True, False]
+        np.testing.assert_array_equal(a.var["gc_content"].to_numpy(), gc_vals)
+        np.testing.assert_array_equal(a.var["exon_count"].to_numpy(), exon_cnt)
+        assert a.obs["is_doublet"].dtype == np.bool_ and list(a.obs["is_doublet"]) == [bool(x) for x in is_doublet]
+        assert "X_meridian" in a.obsm and "X_latent" in a.obsm and "X_meniscus" in a.obsm
+        np.testing.assert_array_equal(a.obsm["X_meniscus"], a.obsm["X_latent"])
+
+        # Round-trip through schema.write_h5ad cleanly
+        h5p = tmp_path / "p130_roundtrip.h5ad"
+        schema.write_h5ad(a, h5p)
+        reloaded = pb.read(h5p)
+        assert list(reloaded.var["ensembl_id"]) == ensembl_ids
+        assert reloaded.obs["is_doublet"].dtype == np.bool_

@@ -2,6 +2,10 @@
 
 All notable changes to `panbiota` are documented in this file.
 
+## 0.4.1 (2026-12-30)
+
+- **PBX1 v1 (`packer 1.3.0`) typed gene & boolean column interop:** Added `PbxReader.gene_columns` and `PbxReader.gene_column(name)` (supporting `gene/ensembl_id` with `""` gaps, categorical, boolean, integer, and float32 `gene/<col>` blocks), automatic `var` exposure in `to_dict()` / `to_anndata()`, boolean decoding (`"boolean": true` -> `bool`, including `cell/is_doublet`) in `cell_column()`, `gene_column()`, `to_dict()`, and `to_anndata()`, and aligned `.pbx` `obsm` names with the frozen PBX1 method contract (`X_meridian` for `cell/xy`, plus `X_meniscus` alongside `X_latent` on RNA files).
+
 ## 0.4.0 (2026-12-29)
 
 - **Native zero-dependency PBX1 v1 (`.pbx`) ingestion & pass-through:** Added `pb.open_pbx`, `pb.read`, `pb.read_pbx`, `pb.pbx_fixture`, `pb.is_pbx_source`, `pb.PbxReader`, and `pb.PbxError` with CRC-32 verification (`verify()`), local and HTTP(S) byte-range streaming, Zstandard cell-chunk decoding with pure-stdlib deflate-raw gene-shard fallback, held-back legacy block filtering, and transparent `.pbx` pass-through across all AnnData wrappers (`pb.pp`, `pb.embed`, `pb.cluster`, `pb.traj`, `pb.da`, `pb.de`, `pb.de_bulk`, `pb.grn`, `pb.spatial`, `pb.atac`), pipelines (`pb.run_scrna`, `pb.run_spatial`, `pb.run_atac`), `pb.explore`, and CLI (`info`, `run-scrna`, `run-spatial`).
