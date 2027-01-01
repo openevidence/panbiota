@@ -472,7 +472,7 @@ def test_live_call_trio_proband_duo_trio_uneven_ref_and_cli(tmp_path: Path) -> N
     def mut(c: str) -> str:
         return bases[(bases.index(c) + 1) % 4]
 
-    # Asymmetric truth: 28 paternal-only SNPs, 20 maternal-only SNPs (catches father/mother swaps!)
+    # Asymmetric truth: 28 paternal-only SNPs (dad=0/1, mom=0/0) and 20 homozygous maternal-only SNPs (mom=1/1, dad=0/0, so maternal origin is identifiable in a maternal duo without father; catches father/mother swaps!)
     pat_a, pat_b = list(ref_seq), list(ref_seq)
     mat_a, mat_b = list(ref_seq), list(ref_seq)
     pat_positions = list(range(1500, 29500, 1000))[:28]
@@ -481,7 +481,7 @@ def test_live_call_trio_proband_duo_trio_uneven_ref_and_cli(tmp_path: Path) -> N
     for p in pat_positions:
         pat_a[p] = mut(ref_seq[p])
     for p in mat_positions:
-        mat_a[p] = mut(ref_seq[p])
+        mat_a[p] = mat_b[p] = mut(ref_seq[p])
 
     prob_fq = tmp_path / "child.fq.gz"
     mat_fq = tmp_path / "mom.fq.gz"
